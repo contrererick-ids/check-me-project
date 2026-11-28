@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:proyecto_entrega1/models/expense.dart';
 import 'package:intl/intl.dart';
 import 'package:proyecto_entrega1/utils/format.dart';
+import 'package:proyecto_entrega1/services/profile_service.dart';
+import 'package:proyecto_entrega1/services/trips_service.dart';
 import 'package:proyecto_entrega1/widgets/user_avatar.dart';
 
 class ExpenseItem extends StatelessWidget {
@@ -20,7 +22,15 @@ class ExpenseItem extends StatelessWidget {
               children: [
                 Expanded(
                   child: ListTile(
-                    leading: const UserAvatar(radius: 30),
+                    leading: ListenableBuilder(
+                      listenable: ProfileService.instance,
+                      builder: (context, _) => UserAvatar(
+                        radius: 30,
+                        image: expense.paidById == TripsService.uid
+                            ? ProfileService.instance.foto
+                            : null,
+                      ),
+                    ),
                     title: Text(
                       expense.title,
                       style: TextStyle(fontWeight: FontWeight.bold),
