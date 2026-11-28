@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:proyecto_entrega1/utils/auth_errors.dart';
 
-// funcion para reautenticar con contraseña
-Future<void> _reauthenticate(User user, String currentPassword) {
+Future<User> _reauthenticate(String currentPassword) async {
+  await FirebaseAuth.instance.currentUser?.reload();
+
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null || user.email == null) {
+    throw FirebaseAuthException(code: 'user-token-expired');
+  }
+
   final credential = EmailAuthProvider.credential(
     email: user.email!,
     password: currentPassword,
   );
-  return user.reauthenticateWithCredential(credential);
+  await user.reauthenticateWithCredential(credential);
+  return user;
 }
 
 // animacionsita
@@ -39,7 +46,7 @@ class _ChangeEmailDialogState extends State<ChangeEmailDialog> {
     super.dispose();
   }
 
-  Future<void> _guardar() async {
+  Future<void> _save() async {
     final user = FirebaseAuth.instance.currentUser;
     final newEmail = _emailController.text.trim();
     final password = _passwordController.text;
@@ -65,9 +72,8 @@ class _ChangeEmailDialogState extends State<ChangeEmailDialog> {
     });
 
     try {
-      await _reauthenticate(user, password);
-      // manda un enlace de verificacion al correo nuevo
-      await user.verifyBeforeUpdateEmail(newEmail);
+      final freshUser = await _reauthenticate(password);
+      await freshUser.verifyBeforeUpdateEmail(newEmail);
 
       if (!mounted) return;
       Navigator.pop(context, newEmail);
@@ -115,14 +121,12 @@ class _ChangeEmailDialogState extends State<ChangeEmailDialog> {
           child: const Text('Cancelar'),
         ),
         TextButton(
-          onPressed: _loading ? null : _guardar,
+          onPressed: _loading ? null : _save,
           child: _loading
               ? _isLoading()
               : const Text(
                   'Guardar',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
         ),
       ],
@@ -192,8 +196,8 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     });
 
     try {
-      await _reauthenticate(user, currentPassword);
-      await user.updatePassword(newPassword);
+      final freshUser = await _reauthenticate(currentPassword);
+      await freshUser.updatePassword(newPassword);
 
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -253,9 +257,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
               ? _isLoading()
               : const Text(
                   'Guardar',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
         ),
       ],
