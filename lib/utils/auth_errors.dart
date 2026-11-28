@@ -22,6 +22,8 @@ String authErrorMessage(FirebaseAuthException e) {
       return 'Demasiados intentos. Espera un momento e intenta de nuevo.';
     case 'network-request-failed':
       return 'Sin conexión. Revisa tu internet e intenta de nuevo.';
+    case 'user-token-expired':
+      return 'Tu sesión expiró. Cierra sesión y vuelve a iniciar con tu correo actual.';
     default:
       return 'Ocurrió un error. Intenta de nuevo.';
   }
