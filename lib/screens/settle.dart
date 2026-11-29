@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:proyecto_entrega1/models/expense.dart';
@@ -6,6 +7,7 @@ import 'package:proyecto_entrega1/models/settlement.dart';
 import 'package:proyecto_entrega1/models/trip.dart';
 import 'package:proyecto_entrega1/providers/trips_provider.dart';
 import 'package:proyecto_entrega1/services/trips_service.dart';
+import 'package:proyecto_entrega1/services/whatsapp_service.dart';
 import 'package:proyecto_entrega1/theme/semantic_colors.dart';
 import 'package:proyecto_entrega1/utils/balance.dart';
 import 'package:proyecto_entrega1/utils/firestore_errors.dart';
@@ -30,6 +32,52 @@ class _SettleUpScreenState extends State<SettleUpScreen> {
       TripsService.settlementsStream(widget.trip.id);
 
   bool _saving = false;
+
+  // telefonos de los participantes; se cargan una vez y se reusan
+  Future<Map<String, String>>? _phonesFuture;
+  String? _phonesKey;
+
+  Future<Map<String, String>> _phonesFor(Trip trip) {
+    // si cambia el grupo o los participantes se vuelven a cargar
+    final key = '${trip.groupId}|${trip.userIds.join(',')}';
+    if (_phonesKey != key || _phonesFuture == null) {
+      _phonesKey = key;
+      _phonesFuture = WhatsAppService.phonesForTrip(trip);
+    }
+    return _phonesFuture!;
+  }
+
+  // manda por whatsapp a [debtorId] todo lo que debe en la actividad
+  Future<void> _remindByWhatsApp(
+    Trip trip,
+    TripBalances balances,
+    String debtorId,
+  ) async {
+    final phones = await _phonesFor(trip);
+    if (!mounted) return;
+
+    final name = balances.nameOf(debtorId);
+    final phone = phones[debtorId];
+    if (phone == null) {
+      showSnackbarMessage(context, '$name no tiene un número registrado.');
+      return;
+    }
+
+    final debts =
+        WhatsAppService.debtsByDebtor(balances)[debtorId] ?? const <Transfer>[];
+    final message = WhatsAppService.buildMessage(
+      trip: trip,
+      balances: balances,
+      debtorId: debtorId,
+      debts: debts,
+      myId: TripsService.uid,
+    );
+
+    final ok = await WhatsAppService.send(phone: phone, message: message);
+    if (!ok && mounted) {
+      showSnackbarMessage(context, 'No se pudo abrir WhatsApp.');
+    }
+  }
 
   // version mas reciente de la actividad (por si cambian los miembros)
   Trip _currentTrip(BuildContext context) {
@@ -219,6 +267,10 @@ class _SettleUpScreenState extends State<SettleUpScreen> {
               canRegister: _canRegister(trip, transfer),
               saving: _saving,
               onRegister: () => _registerPayment(trip, balances, transfer),
+              // no tiene sentido recordarse a uno mismo
+              onWhatsApp: transfer.fromId == me
+                  ? null
+                  : () => _remindByWhatsApp(trip, balances, transfer.fromId),
             ),
           ),
 
@@ -332,7 +384,7 @@ class _BalanceHeader extends StatelessWidget {
   }
 }
 
-// Un pago pendiente ("A le paga a B") con su boton para registrarlo
+// Un pago pendiente ("A le paga a B") con sus botones para registrarlo o cobrarlo por whatsapp
 class _TransferCard extends StatelessWidget {
   const _TransferCard({
     required this.transfer,
@@ -341,6 +393,7 @@ class _TransferCard extends StatelessWidget {
     required this.canRegister,
     required this.saving,
     required this.onRegister,
+    this.onWhatsApp,
   });
 
   final Transfer transfer;
@@ -349,6 +402,7 @@ class _TransferCard extends StatelessWidget {
   final bool canRegister;
   final bool saving;
   final VoidCallback onRegister;
+  final VoidCallback? onWhatsApp;
 
   @override
   Widget build(BuildContext context) {
@@ -433,15 +487,35 @@ class _TransferCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (canRegister) ...[
+            if (canRegister || onWhatsApp != null) ...[
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton.tonal(
-                  onPressed: saving ? null : onRegister,
-                  child: Text(
-                    iPay ? 'Registrar pago' : 'Registrar pago recibido',
-                  ),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (onWhatsApp != null)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: WhatsAppService.brandColor,
+                          side: const BorderSide(
+                            color: WhatsAppService.brandColor,
+                          ),
+                        ),
+                        onPressed: onWhatsApp,
+                        icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
+                        label: Text(iReceive ? 'Cobrar' : 'Recordar'),
+                      ),
+                    if (canRegister)
+                      FilledButton.tonal(
+                        onPressed: saving ? null : onRegister,
+                        child: Text(
+                          iPay ? 'Registrar pago' : 'Registrar pago recibido',
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],
