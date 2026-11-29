@@ -13,6 +13,7 @@ import 'package:proyecto_entrega1/utils/balance.dart';
 import 'package:proyecto_entrega1/utils/firestore_errors.dart';
 import 'package:proyecto_entrega1/utils/format.dart';
 import 'package:proyecto_entrega1/utils/snackbar_utils.dart';
+import 'package:proyecto_entrega1/widgets/whatsapp_reminders_sheet.dart';
 
 // saldar cuentas de una actividad. muestra quien le debe a quien, permite registrar los pagos que ya se hicieron y guarda el historial.
 class SettleUpScreen extends StatefulWidget {
@@ -258,7 +259,7 @@ class _SettleUpScreenState extends State<SettleUpScreen> {
             icon: Icons.celebration_outlined,
             text: 'Todo está saldado 🎉',
           )
-        else
+        else ...[
           ...balances.transfers.map(
             (transfer) => _TransferCard(
               transfer: transfer,
@@ -273,6 +274,25 @@ class _SettleUpScreenState extends State<SettleUpScreen> {
                   : () => _remindByWhatsApp(trip, balances, transfer.fromId),
             ),
           ),
+          if (balances.transfers.any((t) => t.fromId != me)) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: WhatsAppService.brandColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: () => showWhatsAppRemindersSheet(
+                context: context,
+                trip: trip,
+                balances: balances,
+                phones: _phonesFor(trip),
+              ),
+              icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 20),
+              label: const Text('Cobrar a todos por WhatsApp'),
+            ),
+          ],
+        ],
 
         // historial
         if (settlements.isNotEmpty) ...[
