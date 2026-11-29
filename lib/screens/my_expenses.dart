@@ -23,39 +23,106 @@ class ExpensesPage extends StatelessWidget {
       ),
       body: Builder(
         builder: (context) {
-          // llamada provider
-          final tripsProvider = context.watch<TripsProvider>();
+          return RefreshIndicator(
+            onRefresh: () async {
+              try {
+                final trips = context.read<TripsProvider>().trips;
 
-          if (tripsProvider.error != null) {
-            return Center(
-              child: Text(firestoreErrorMessage(tripsProvider.error!)),
-            );
-          }
-          if (tripsProvider.loading) {
-            return const Center(child: CircularProgressIndicator());
-          }
+                await Future.wait([
+                  TripsService.refreshTrips(),
+                  ...trips.map(
+                    (trip) => TripsService.refreshExpenses(trip.id),
+                  ),
+                ]);
+                if (!context.mounted) return;
 
-          final trips = tripsProvider.trips;
-          if (trips.isEmpty) {
-            return const Center(child: Text("Aún no tienes gastos"));
-          }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Gastos actualizados'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              } catch (e) {
+                if (!context.mounted) return;
 
-          return ListView.builder(
-            itemCount: trips.length,
-            itemBuilder: (context, index) => _TripExpensesSection(
-              // la key evita que se mezclen los streams si cambia el orden
-              key: ValueKey(trips[index].id),
-              trip: trips[index],
-              onSettle: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SettleUpScreen(trip: trips[index]),
-                ),
-              ),
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'No se pudieron actualizar los gastos: $e',
+                    ),
+                  ),
+                );
+              }
+            },
+            child: Builder(
+              builder: (context) {
+                // llamada provider
+                final tripsProvider = context.watch<TripsProvider>();
+
+                if (tripsProvider.error != null) {
+                  return ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      SizedBox(
+                        height: 300,
+                        child: Center(
+                          child: Text(
+                            firestoreErrorMessage(tripsProvider.error!),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                if (tripsProvider.loading) {
+                  return ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const [
+                      SizedBox(
+                        height: 300,
+                        child: Center(
+                          child: CircularProgressIndicator(),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
+                final trips = tripsProvider.trips;
+                if (trips.isEmpty) {
+                  return ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const [
+                      SizedBox(
+                        height: 300,
+                        child: Center(
+                          child: Text("Aún no tienes gastos"),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
+                return ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: trips.length,
+                  itemBuilder: (context, index) => _TripExpensesSection(
+                    // la key evita que se mezclen los streams si cambia el orden
+                    key: ValueKey(trips[index].id),
+                    trip: trips[index],
+                    onSettle: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SettleUpScreen(trip: trips[index]),
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           );
         },
-      ),
+      )
     );
   }
 }

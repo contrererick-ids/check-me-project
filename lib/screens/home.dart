@@ -16,6 +16,30 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+
+
+  // Actualizar las actividades desde Firebase.
+  Future<void> _refreshActivities() async {
+    try {
+      await TripsService.refreshTrips();
+       if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Actividades actualizadas'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      showSnackbarMessage(
+        context,
+        'No se pudieron actualizar las actividades: $e',
+      );
+    }
+  }
+
   Future<void> _createActivity() async {
     final controller = TextEditingController();
 
@@ -85,73 +109,103 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           children: [
             Expanded(
-              child: Builder(
-                builder: (context) {
-                  final tripsProvider = context.watch<TripsProvider>();
+              child: RefreshIndicator(
+                onRefresh: _refreshActivities,
+                child: Builder(
+                  builder: (context) {
+                    final tripsProvider = context.watch<TripsProvider>();
 
-                  if (tripsProvider.error != null) {
-                    return Center(
-                      child: Text(
-                        firestoreErrorMessage(tripsProvider.error!),
-                      ),
-                    );
-                  }
-
-                  if (tripsProvider.loading) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
-                  }
-
-                  final trips = tripsProvider.trips;
-
-                  if (trips.isEmpty) {
-                    return const Center(
-                      child: Text("Aún no tienes actividades"),
-                    );
-                  }
-
-                  return ListView.builder(
-                    itemCount: trips.length,
-                    itemBuilder: (context, index) {
-                      final trip = trips[index];
-
-                      return Card(
-                        color: cs.surfaceContainer,
-                        elevation: 0,
-                        margin: const EdgeInsets.symmetric(vertical: 6),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: cs.outlineVariant),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          title: Text(
-                            trip.title,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
+                    if (tripsProvider.error != null) {
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: 300,
+                            child: Center(
+                              child: Text(
+                                firestoreErrorMessage(tripsProvider.error!),
+                              ),
                             ),
                           ),
-                          subtitle: Text(
-                            "${trip.userIds.length} personas • "
-                            "Activo desde ${DateFormat("MMMM d", "es").format(trip.startDate)}",
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ActivityDetails(trip: trip),
-                            ),
-                          ),
-                        ),
+                        ],
                       );
-                    },
-                  );
-                },
+                    }
+                    
+
+                    if (tripsProvider.loading) {
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          SizedBox(
+                            height: 300,
+                            child: Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    
+
+                    final trips = tripsProvider.trips;
+
+                    if (trips.isEmpty) {
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          SizedBox(
+                            height: 300,
+                            child: Center(
+                              child: Text("Aún no tienes actividades"),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    return ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: trips.length,
+                      itemBuilder: (context, index) {
+                        final trip = trips[index];
+
+                        return Card(
+                          color: cs.surfaceContainer,
+                          elevation: 0,
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: cs.outlineVariant),
+                          ),
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            title: Text(
+                              trip.title,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: Text(
+                              "${trip.userIds.length} personas • "
+                              "Activo desde ${DateFormat("MMMM d", "es").format(trip.startDate)}",
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ActivityDetails(trip: trip),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
             SizedBox(
