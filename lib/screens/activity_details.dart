@@ -45,6 +45,31 @@ class _ActivityDetailsState extends State<ActivityDetails> {
     }
   }
 
+  // Actualizar los gastos de esta actividad desde Firebase.
+  Future<void> _refreshActivityDetails() async {
+    try {
+      await TripsService.refreshExpenses(_trip.id);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Actividad actualizada'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo actualizar la actividad: $e'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   // Muestra cuánto ha pagado cada participante, sin dividir los gastos.
   void _showExpensesByPerson(
     BuildContext context,
@@ -222,10 +247,14 @@ class _ActivityDetailsState extends State<ActivityDetails> {
                 (suma, e) => suma + e.amount,
               );
 
-          return Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              children: [
+          return RefreshIndicator(
+            onRefresh: _refreshActivityDetails,
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
+                children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.start,
                   children: [
@@ -368,53 +397,67 @@ class _ActivityDetailsState extends State<ActivityDetails> {
                 ),
 
                 // Gastos recientes.
-                Expanded(
-                  child: snapshot.hasError
-                      ? Center(
-                          child: Text(
-                            firestoreErrorMessage(snapshot.error!),
-                          ),
-                        )
-                      : cargando
-                          ? const Center(
-                              child: CircularProgressIndicator(),
-                            )
-                          : ExpenseCollapsible(
-                              expenses: expenses,
-                            ),
-                ),
-
-                // Botón original para añadir cargos.
-                SizedBox(
-                  width: 200,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              NuevoCargoScreen(trip: trip),
-                        ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      foregroundColor: cs.onSurface,
-                      side: BorderSide(color: cs.onSurface),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 15,
+                if (snapshot.hasError)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: Text(
+                        firestoreErrorMessage(snapshot.error!),
                       ),
-                      shape: const StadiumBorder(),
                     ),
-                    child: const Text(
-                      "Añadir Cargo",
-                      style: TextStyle(fontSize: 20),
+                  )
+                else if (cargando)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: CircularProgressIndicator(),
                     ),
+                  )
+                else
+                  ExpenseCollapsible(
+                    expenses: expenses,
                   ),
+
+                ],
                 ),
-              ],
+              ),
             ),
           );
         },
+      ),
+      // Botón fijo en la parte inferior, independiente del scroll.
+      bottomNavigationBar: SafeArea(
+        child: SizedBox(
+          height: 76,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => NuevoCargoScreen(trip: trip),
+                    ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  foregroundColor: cs.onSurface,
+                  side: BorderSide(color: cs.onSurface),
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: const StadiumBorder(),
+                ),
+                  child: const Text(
+                    "Añadir Cargo",
+                    style: TextStyle(fontSize: 20),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -469,6 +512,7 @@ class _GroupSelectionDialogState
       title: const Text('Seleccionar grupo'),
       content: SizedBox(
         width: double.maxFinite,
+        height: MediaQuery.of(context).size.height * 0.55,
         child: StreamBuilder<List<Group>>(
           stream: GroupService.groupsStream(),
           builder: (context, snapshot) {
@@ -530,7 +574,7 @@ class _GroupSelectionDialogState
             }
 
             return Column(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: MainAxisSize.max,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 DropdownButtonFormField<String>(
@@ -617,8 +661,7 @@ class _GroupSelectionDialogState
                       ),
                     )
                   else
-                    SizedBox(
-                      height: 250,
+                    Expanded(
                       child: ListView.builder(
                         shrinkWrap: true,
                         itemCount: selectedGroup.members.length,
@@ -753,20 +796,23 @@ class _ExpenseCollapsibleState extends State<ExpenseCollapsible> {
           ],
         ),
 
-        Expanded(
-          child: totalItems == 0
-              ? const Center(
+        totalItems == 0
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(
                   child: Text("Aún no hay gastos"),
-                )
-              : ListView.builder(
-                  itemCount: visibleItems,
-                  itemBuilder: (context, index) {
-                    return ExpenseItem(
-                      expense: widget.expenses[index],
-                    );
-                  },
                 ),
-        ),
+              )
+            : ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: visibleItems,
+                itemBuilder: (context, index) {
+                  return ExpenseItem(
+                    expense: widget.expenses[index],
+                  );
+                },
+              ),
       ],
     );
   }

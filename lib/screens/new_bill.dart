@@ -128,9 +128,9 @@ class _NuevoCargoScreenState extends State<NuevoCargoScreen> {
 
           const SizedBox(height: 5),
 
-          // Nombre del viaje
+          // Nombre de la actividad
           Text(
-            'Viaje a Puerto Vallarta',
+            widget.trip.title,
             style: TextStyle(
               fontSize: 16,
               color: cs.onSurfaceVariant,

@@ -57,6 +57,41 @@ class TripsService {
         });
   }
 
+  // Forzar la actualización de las actividades desde el servidor.
+  static Future<void> refreshTrips() async {
+    final userId = _user?.uid;
+
+    if (userId == null) {
+      throw StateError('No hay sesión iniciada');
+    }
+
+    await _db
+        .collection('trips')
+        .where('memberIds', arrayContains: userId)
+        .get(const GetOptions(source: Source.server));
+  }
+
+  // Forzar la actualización de los gastos de una actividad.
+  static Future<void> refreshExpenses(String tripId) async {
+    await _db
+        .collection('trips')
+        .doc(tripId)
+        .collection('expenses')
+        .orderBy('date', descending: true)
+        .get(const GetOptions(source: Source.server));
+  }
+
+  // Forzar la actualización de los pagos de una actividad.
+  static Future<void> refreshSettlements(String tripId) async {
+    await _db
+        .collection('trips')
+        .doc(tripId)
+        .collection('settlements')
+        .orderBy('date', descending: true)
+        .get(const GetOptions(source: Source.server));
+  }
+
+
   // Obtener los gastos de una actividad.
   static Stream<List<Expense>> expensesStream(String tripId) {
     return _db
