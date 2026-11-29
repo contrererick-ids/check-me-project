@@ -1,8 +1,10 @@
 import 'dart:ui' show Color;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:proyecto_entrega1/models/group_member.dart';
 import 'package:proyecto_entrega1/models/trip.dart';
+import 'package:proyecto_entrega1/utils/balance.dart';
 
 // envia por whatsapp a cada persona lo que debe en una actividad
 class WhatsAppService {
@@ -81,5 +83,68 @@ class WhatsAppService {
     );
 
     return phones;
+  }
+
+  // agrupa los pagos sugeridos por deudor (uid -> lo que debe y a quien)
+  static Map<String, List<Transfer>> debtsByDebtor(TripBalances balances) {
+    final result = <String, List<Transfer>>{};
+    for (final transfer in balances.transfers) {
+      result.putIfAbsent(transfer.fromId, () => []).add(transfer);
+    }
+    return result;
+  }
+
+  // mensaje con el resumen de lo que debe una persona
+  static String buildMessage({
+    required Trip trip,
+    required TripBalances balances,
+    required String debtorId,
+    required List<Transfer> debts,
+    String? myId,
+  }) {
+    String money(double v) => '\$${v.toStringAsFixed(2)} ${trip.currency}';
+
+    final total = debts.fold<double>(0, (sum, t) => sum + t.amount);
+
+    final buffer = StringBuffer()
+      ..writeln('¡Hola ${balances.nameOf(debtorId)}! 👋')
+      ..writeln()
+      ..writeln('Te comparto las cuentas de *${trip.title}* en CheckMe! 🧾')
+      ..writeln()
+      ..writeln('💰 Gasto total del grupo: ${money(balances.total)}')
+      ..writeln('👤 Parte por persona: ${money(balances.share)}')
+      ..writeln()
+      ..writeln('Te falta pagar:');
+
+    for (final t in debts) {
+      final to = t.toId == myId ? 'mí' : balances.nameOf(t.toId);
+      buffer.writeln('• ${money(t.amount)} a $to');
+    }
+
+    buffer
+      ..writeln()
+      ..writeln('*Total pendiente: ${money(total)}*')
+      ..writeln()
+      ..write('¡Gracias! 🙌');
+
+    return buffer.toString();
+  }
+
+  // abre whatsapp con el chat de [phone] y el mensaje ya escrito.
+  // regresa false si no se pudo abrir.
+  static Future<bool> send({
+    required String phone,
+    required String message,
+  }) async {
+    // se arma a mano para que los espacios queden como %20 y no como +
+    final uri = Uri.parse(
+      'https://wa.me/$phone?text=${Uri.encodeComponent(message)}',
+    );
+
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
   }
 }
