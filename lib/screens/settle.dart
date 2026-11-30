@@ -235,6 +235,13 @@ class _SettleUpScreenState extends State<SettleUpScreen> {
           trip.title,
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
+        if (trip.isFinished) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FinishedBadge(trip: trip, showDate: true),
+          ),
+        ],
         const SizedBox(height: 12),
         _BalanceHeader(balance: balances.balances[me] ?? 0, money: money),
         const SizedBox(height: 20),
