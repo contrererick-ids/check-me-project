@@ -7,6 +7,7 @@ import 'package:proyecto_entrega1/models/settlement.dart';
 import 'package:proyecto_entrega1/models/trip.dart';
 import 'package:proyecto_entrega1/models/group.dart';
 import 'package:proyecto_entrega1/models/group_member.dart';
+import 'package:proyecto_entrega1/utils/balance.dart';
 
 class TripsService {
   TripsService._();
@@ -283,6 +284,40 @@ class TripsService {
         'date': Timestamp.now(),
         'createdBy': user.uid,
       }),
+    );
+  }
+
+  // terminar una actividad. solo el creador puede hacerlo y no se puede deshacer.
+  static Future<bool> finishTrip(Trip trip) {
+    final user = _user;
+
+    if (user == null) {
+      throw StateError('No hay sesión iniciada');
+    }
+
+    if (trip.ownerId != user.uid) {
+      throw StateError('Solo el creador puede terminar la actividad');
+    }
+
+    return _write(
+      () => _db.collection('trips').doc(trip.id).update({
+        'status': Trip.statusFinished,
+        'finishedAt': FieldValue.serverTimestamp(),
+      }),
+    );
+  }
+
+  // calcula una sola vez los balances de una actividad (gastos y pagos actuales).
+  static Future<TripBalances> fetchBalances(Trip trip) async {
+    final results = await Future.wait([
+      expensesStream(trip.id).first,
+      settlementsStream(trip.id).first,
+    ]);
+
+    return calculateBalances(
+      trip: trip,
+      expenses: results[0] as List<Expense>,
+      settlements: results[1] as List<Settlement>,
     );
   }
 

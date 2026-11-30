@@ -9,6 +9,7 @@ import 'package:proyecto_entrega1/utils/balance.dart';
 import 'package:proyecto_entrega1/screens/settle.dart';
 import 'package:proyecto_entrega1/models/settlement.dart';
 import 'package:proyecto_entrega1/theme/semantic_colors.dart';
+import 'package:proyecto_entrega1/widgets/finish_activity.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -218,6 +219,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
               onChanged: (id) => setState(() => _selectedTripId = id),
             ),
             if (loading) const LinearProgressIndicator(),
+            if (trip.isFinished) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FinishedBadge(trip: trip, showDate: true),
+              ),
+            ],
             const SizedBox(height: 15),
 
             if (settlementsFailed) ...[

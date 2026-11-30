@@ -13,7 +13,11 @@ class Trip {
     required this.status,
     this.groupId,
     this.groupName,
+    this.finishedAt,
   });
+
+  // valor de [status] cuando la actividad ya se termino
+  static const String statusFinished = 'finished';
 
   final String id;
   final String title;
@@ -26,6 +30,11 @@ class Trip {
 
   final String? groupId;
   final String? groupName;
+
+  // fecha en que se termino la actividad (null si sigue activa)
+  final DateTime? finishedAt;
+
+  bool get isFinished => status == statusFinished;
 
   List<String> get userIds => memberNames.keys.toList();
 
@@ -45,6 +54,7 @@ class Trip {
       status: status,
       groupId: groupId ?? this.groupId,
       groupName: groupName ?? this.groupName,
+      finishedAt: finishedAt,
     );
   }
 
@@ -70,6 +80,7 @@ class Trip {
       status: (data['status'] as String?) ?? 'active',
       groupId: data['groupId'] as String?,
       groupName: data['groupName'] as String?,
+      finishedAt: (data['finishedAt'] as Timestamp?)?.toDate(),
     );
   }
 }

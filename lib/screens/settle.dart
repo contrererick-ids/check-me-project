@@ -14,6 +14,7 @@ import 'package:proyecto_entrega1/utils/firestore_errors.dart';
 import 'package:proyecto_entrega1/utils/format.dart';
 import 'package:proyecto_entrega1/utils/snackbar_utils.dart';
 import 'package:proyecto_entrega1/widgets/whatsapp_reminders_sheet.dart';
+import 'package:proyecto_entrega1/widgets/finish_activity.dart';
 
 // saldar cuentas de una actividad. muestra quien le debe a quien, permite registrar los pagos que ya se hicieron y guarda el historial.
 class SettleUpScreen extends StatefulWidget {
@@ -234,6 +235,13 @@ class _SettleUpScreenState extends State<SettleUpScreen> {
           trip.title,
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
+        if (trip.isFinished) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FinishedBadge(trip: trip, showDate: true),
+          ),
+        ],
         const SizedBox(height: 12),
         _BalanceHeader(balance: balances.balances[me] ?? 0, money: money),
         const SizedBox(height: 20),
@@ -345,6 +353,18 @@ class _SettleUpScreenState extends State<SettleUpScreen> {
                 ),
               ),
             ),
+          ),
+        ],
+
+        // terminar la actividad (solo el creador, mientras siga activa)
+        if (canFinishTrip(trip)) ...[
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: _saving
+                ? null
+                : () => confirmFinishTrip(context, trip, balances: balances),
+            icon: const Icon(Icons.flag_outlined),
+            label: const Text('Terminar actividad'),
           ),
         ],
       ],

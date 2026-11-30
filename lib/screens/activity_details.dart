@@ -11,6 +11,7 @@ import 'package:proyecto_entrega1/services/trips_service.dart';
 import 'package:proyecto_entrega1/services/group_service.dart';
 import 'package:proyecto_entrega1/utils/firestore_errors.dart';
 import 'package:proyecto_entrega1/utils/format.dart';
+import 'package:proyecto_entrega1/widgets/finish_activity.dart';
 
 class ActivityDetails extends StatefulWidget {
   const ActivityDetails({super.key, required this.trip});
@@ -221,6 +222,12 @@ class _ActivityDetailsState extends State<ActivityDetails> {
     }
   }
 
+  // termina la actividad y regresa a Home, donde ya no se muestra
+  Future<void> _finishActivity() async {
+    final finished = await confirmFinishTrip(context, _trip);
+    if (finished && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -228,6 +235,26 @@ class _ActivityDetailsState extends State<ActivityDetails> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        actions: [
+          // solo el creador puede terminar la actividad
+          if (canFinishTrip(trip))
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              onSelected: (value) {
+                if (value == 'finish') _finishActivity();
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'finish',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.flag_outlined),
+                    title: Text('Terminar actividad'),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       body: StreamBuilder<List<Expense>>(
         stream: _expensesStream,

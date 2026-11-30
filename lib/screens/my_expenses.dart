@@ -7,6 +7,7 @@ import 'package:proyecto_entrega1/utils/firestore_errors.dart';
 import 'package:provider/provider.dart';
 import 'package:proyecto_entrega1/providers/trips_provider.dart';
 import 'package:proyecto_entrega1/screens/settle.dart';
+import 'package:proyecto_entrega1/widgets/finish_activity.dart';
 
 class ExpensesPage extends StatelessWidget {
   const ExpensesPage({super.key});
@@ -164,14 +165,23 @@ class _TripExpensesSectionState extends State<_TripExpensesSection> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.trip.title,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface
-                            .withValues(alpha: 0.6),
-                      ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          widget.trip.title,
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onSurface
+                                .withValues(alpha: 0.6),
+                          ),
+                        ),
+                        if (widget.trip.isFinished)
+                          FinishedBadge(trip: widget.trip),
+                      ],
                     ),
                   ),
                   OutlinedButton.icon(

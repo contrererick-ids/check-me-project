@@ -145,7 +145,10 @@ class _HomePageState extends State<HomePage> {
                     }
                     
 
-                    final trips = tripsProvider.trips;
+                    // las actividades terminadas no se muestran en Home
+                    final trips = tripsProvider.trips
+                        .where((trip) => !trip.isFinished)
+                        .toList();
 
                     if (trips.isEmpty) {
                       return ListView(
